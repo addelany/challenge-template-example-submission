@@ -17,7 +17,6 @@ and no key to hand over: a submission is a file you push.
 | `forecasts/` | The forecast files. The only place the challenge reads. |
 | `challenge-model.yaml` | Which model(s) this repository submits, and their metadata. |
 | `model/forecast.py`, `model/forecast.R` | The same model in Python and in R: read targets and weather, fit, forecast, write a file. Use one. This is what you replace with your own model. |
-| `model/gefs_weather.py` | Reads weather from dynamical.org (NOAA GEFS analysis and forecast). Called by both. |
 | `challenge.yaml` | Which challenge this submits to (project_id, theme and its configuration file). Every address the scripts use is found from it. |
 | `docs/MODEL_DESCRIPTION.md` | How to answer the model description questions in `challenge-model.yaml`. |
 | `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`). Schedules are off (when on, `forecast.yml` runs at 07:47 and 11:47 UTC, an hour after the weather dataset's daily 06:45 update and again as a backup, so a late or dropped run still meets the date deadline in README.md). |
@@ -28,7 +27,7 @@ and no key to hand over: a submission is a file you push.
 pip install -r requirements.txt        # Python 3.11 or newer (zarr 3, icechunk)
 python model/forecast.py                     # or: Rscript model/forecast.R
 challenge check-forecast forecasts/<the new file>
-python model/gefs_weather.py list            # the weather variables you can use
+challenge weather list                       # the weather variables you can use
 challenge check-forecast forecasts/<file>    # the `challenge` command is the challenge-tools package (requirements.txt)
 challenge check-model                        # the model description in challenge-model.yaml
 challenge cleanup --dry-run  # what the challenge has already processed
@@ -99,7 +98,7 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
   catalog entry from it (description, `model_type`, the uncertainty answers). Update it when
   the model changes. Leave out a question rather than guess its answer. It is read from the
   default branch every time the challenge processes submissions.
-- **More weather variables:** set `WEATHER_VARIABLES` (names from `model/gefs_weather.py list`, an
+- **More weather variables:** set `WEATHER_VARIABLES` (names from `challenge weather list`, an
   optional `:max`, `:min`, `:mean` or `:sum`). The regression uses whatever you list. The same
   variables must exist in the history (GEFS analysis) and the forecast, which they do. Values
   keep the dataset's units: `precipitation_surface` is a rate in kg m-2 s-1 (multiply the
@@ -136,7 +135,7 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
 - **GEFS has 31 members, numbered 0 to 30.** The member number is the `parameter` of an
   ensemble forecast.
 - **dynamical.org:** the old `data.dynamical.org` addresses are retired. Datasets are opened
-  from the STAC catalog as Icechunk repositories (see `model/gefs_weather.py`), which needs Python
+  from the STAC catalog as Icechunk repositories (see `challenge_tools/weather.py`, the weather reader of challenge-tools), which needs Python
   3.11 or newer. Only the grid cells you ask for are downloaded.
 - **A private bucket cannot be read without a key,** and Backblaze B2 does not list a bucket
   anonymously (single files by URL work). That affects `TARGETS_URL` and the results list,

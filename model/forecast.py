@@ -6,7 +6,7 @@ ensemble. This is the same model as forecast.R, for people who work in Python: a
 regression of water temperature on air temperature, driven by the NOAA GEFS weather
 ensemble from dynamical.org.
 
-  1. Weather. gefs_weather.py reads daily weather at each lake (by default the 2 m air
+  1. Weather. challenge_tools.weather reads daily weather at each lake (by default the 2 m air
      temperature, but any of GEFS's 27 variables: see WEATHER_VARIABLES below) from
      dynamical.org (https://dynamical.org), whose datasets anyone can read over HTTPS with
      no account. For the weather the lakes had it uses the "NOAA GEFS analysis" (the model's
@@ -46,7 +46,7 @@ Environment variables (all optional)
   CHALLENGE_CONFIG  the challenge's configuration file, instead of the one in challenge.yaml
   TRAIN_DAYS      days of history for the regression (default: 365)
   WEATHER_VARIABLES  the GEFS variables to regress on, comma separated (default:
-                  temperature_2m). Names come from `python model/gefs_weather.py list`; add :max,
+                  temperature_2m). Names come from `challenge weather list`; add :max,
                   :min, :mean or :sum to choose the daily statistic, e.g.
                   temperature_2m,downward_short_wave_radiation_flux_surface,wind_u_10m
   S3_KEY, S3_SECRET  a key that can read the challenge's bucket. Set both when the bucket is
@@ -60,7 +60,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import gefs_weather as gefs
+from challenge_tools import weather as gefs
 from challenge_tools import settings as challenge
 from challenge_tools.s3 import read_table
 
@@ -81,7 +81,7 @@ train_days = int(os.environ.get("TRAIN_DAYS", "365"))
 # Where the targets and the sites are comes from challenge.yaml (or TARGETS_URL / SITES_URL).
 targets_url = challenge.url("targets_url")
 sites_url = challenge.url("sites_url")
-# The weather variables to download and regress on: any names `gefs_weather.py list` prints.
+# The weather variables to download and regress on: any names `challenge weather list` prints.
 weather_variables = [v.strip() for v in
                      os.environ.get("WEATHER_VARIABLES", "temperature_2m").split(",")]
 # The columns they come back in: "temperature_2m:max" is the column temperature_2m_max.

@@ -4,7 +4,7 @@
 # The model is a regression of water temperature on air temperature, driven by the NOAA
 # GEFS weather ensemble from dynamical.org:
 #
-#   1. Weather. gefs_weather.py reads daily weather at each lake (by default the 2 m air
+#   1. Weather. `challenge weather` reads daily weather at each lake (by default the 2 m air
 #      temperature, but any of GEFS's 27 variables: see WEATHER_VARIABLES below) from
 #      dynamical.org (https://dynamical.org), whose datasets anyone can read over HTTPS
 #      with no account. For the weather the lakes had, it uses the "NOAA GEFS analysis" (the
@@ -41,7 +41,7 @@
 #   SITES_URL       the challenge's site list, with each lake's latitude and longitude
 #   PYTHON          the Python to run (default: python3)
 #   WEATHER_VARIABLES  the GEFS variables to regress on, comma separated (default:
-#                   temperature_2m). Names come from `python3 gefs_weather.py list`; add
+#                   temperature_2m). Names come from `challenge weather list`; add
 #                   :max, :min, :mean or :sum to choose the daily statistic, e.g.
 #                   temperature_2m,downward_short_wave_radiation_flux_surface,wind_u_10m
 #   TRAIN_DAYS      days of history for the regression (default: 365)
@@ -113,7 +113,7 @@ if (file.exists(file) && Sys.getenv("FORCE") != "1") {
 }
 train_days <- as.integer(Sys.getenv("TRAIN_DAYS", "365"))
 python <- Sys.getenv("PYTHON", "python3")
-# The weather variables to download and regress on: any names `gefs_weather.py list` prints.
+# The weather variables to download and regress on: any names `challenge weather list` prints.
 weather_variables <- trimws(strsplit(Sys.getenv("WEATHER_VARIABLES", "temperature_2m"), ",")[[1]])
 # The columns they come back in: "temperature_2m:max" is the column temperature_2m_max.
 weather_columns <- sub(":", "_", weather_variables, fixed = TRUE)
@@ -186,18 +186,19 @@ message("Targets: ", nrow(targets), " observations at ", n_distinct(targets$site
 sites_file <- tempfile(fileext = ".csv")
 if (is_url(sites_url)) download.file(sites_url, sites_file, quiet = TRUE) else invisible(file.copy(sites_url, sites_file))
 
-# Runs gefs_weather.py for the chosen variables and reads back the CSV it writes.
+# Runs `challenge weather` (the challenge-tools package) for the chosen variables and reads back the
+# CSV it writes. `python -m challenge_tools` is the same command, run with the Python that has it.
 gefs <- function(mode, ...) {
   out <- tempfile(fileext = ".csv")
-  status <- system2(python, c("model/gefs_weather.py", mode, sites_file, out, ...,
+  status <- system2(python, c("-m", "challenge_tools", "weather", mode, sites_file, out, ...,
                               "--variables", weather_variables))
-  # 75: the run asked for is not complete in the dataset yet (see gefs_weather.py).
+  # 75: the run asked for is not complete in the dataset yet (see challenge_tools/weather.py).
   if (identical(as.integer(status), 75L)) {
     message("No forecast for ", reference_date, " was made; a later run will try again.")
     quit(save = "no", status = 0)
   }
   if (status != 0 || !file.exists(out)) {
-    stop("model/gefs_weather.py failed. Is Python set up? Try: pip install -r requirements.txt",
+    stop("`challenge weather` failed. Is Python 3.11+ set up with challenge-tools? Try: pip install -r requirements.txt",
          call. = FALSE)
   }
   read_csv(out, show_col_types = FALSE, progress = FALSE)

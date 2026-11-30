@@ -2,7 +2,7 @@
 
 A complete, working example of submitting forecasts to a challenge **from a
 GitHub repository**, built on the
-challenge template (`eco4cast/challenge-template`;
+challenge template (`rqthomas/challenge-template`;
 project `templatecast`: daily water temperature at two reservoirs, up to
 30 days ahead). Copy it as the starting point for your own model.
 
@@ -16,7 +16,6 @@ forecasts/             the forecast files (this example names them <theme>-<refe
 model/                 the example model: what you replace with your own
   forecast.R             makes a forecast and writes the file (R)
   forecast.py            the same forecast, in Python only
-  gefs_weather.py        reads weather (any GEFS variables) from dynamical.org (Python)
 docs/MODEL_DESCRIPTION.md   how to answer the model description questions
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
 requirements.txt       the Python packages it needs, including challenge-tools
@@ -66,7 +65,7 @@ prints what the scripts will use. The targets are read as parquet or CSV, told b
 A regression of water temperature on air temperature, driven by an ensemble weather
 forecast, so the forecast is an **ensemble** of 31 members:
 
-1. **Weather from dynamical.org.** `model/gefs_weather.py` reads daily weather at each lake (by
+1. **Weather from dynamical.org.** `challenge weather` (the challenge-tools package) reads daily weather at each lake (by
    default the 2 m air temperature; see *Choosing weather variables* for the other 26) from
    two [dynamical.org](https://dynamical.org) datasets of the NCEP Global Ensemble Forecast
    System (GEFS):
@@ -104,7 +103,7 @@ process model) and keep the rest.
 ### Python only
 
 `forecast.py` is the same model written in Python, for people who do not use R. It uses
-`gefs_weather.py` directly (`import gefs_weather`), fits the regressions with NumPy, and
+the weather reader directly (`from challenge_tools import weather`), fits the regressions with NumPy, and
 writes the same file, with the same environment variables (`REFERENCE_DATE`, `TARGETS_URL`,
 `SITES_URL`, `TRAIN_DAYS`, `WEATHER_VARIABLES`, `FORCE`, `S3_KEY` and `S3_SECRET`). With a private
 bucket it reads the targets through `boto3` with the key, so it needs no extra program. The
@@ -123,16 +122,16 @@ and long-wave radiation, categorical rain/snow/ice, and more), the same in the a
 the forecast. Name the ones you want and both the Python script and `forecast.R` follow:
 
 ```sh
-python3 model/gefs_weather.py list                      # every variable: name, units, how a step is defined
+challenge weather list                      # every variable: name, units, how a step is defined
 
 # R: the regression uses whatever you list (comma separated, one coefficient each)
 WEATHER_VARIABLES=temperature_2m,downward_short_wave_radiation_flux_surface,wind_u_10m \
   Rscript model/forecast.R
 
 # Python, by hand: the weather the lakes had, and each ensemble member's forecast
-python3 model/gefs_weather.py history  sites.csv history.csv  --date 2026-10-31 --days 365 \
+challenge weather history  sites.csv history.csv  --date 2026-10-31 --days 365 \
   --variables temperature_2m relative_humidity_2m
-python3 model/gefs_weather.py forecast sites.csv forecast.csv --date 2026-11-20 --horizon 30 \
+challenge weather forecast sites.csv forecast.csv --date 2026-11-20 --horizon 30 \
   --variables temperature_2m relative_humidity_2m
 ```
 

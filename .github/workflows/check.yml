@@ -21,4 +21,4 @@ on:
 
 jobs:
   check:
-    uses: eco4cast/challenge-ci/.github/workflows/_check-submission.yaml@main
+    uses: rqthomas/challenge-ci/.github/workflows/_check-submission.yaml@main
