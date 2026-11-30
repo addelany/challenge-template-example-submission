@@ -10,24 +10,25 @@ There is nothing to upload and no key to ask for. The challenge reads new files
 from this repository, which only has to be **public**.
 
 ```
-challenge-model.yaml   which model this repository submits, and its metadata
-forecasts/             the forecast files (this example names them <theme>-<reference date>-<model_id>.csv.gz; any name works)
-forecast.R             makes a forecast and writes the file (R)
-forecast.py            the same forecast, in Python only
-gefs_weather.py        reads weather (any GEFS variables) from dynamical.org (Python)
+challenge-model.yaml   which model this repository submits, and its metadata (must be at the top)
 challenge.yaml         which challenge this submits to: its project_id, theme and configuration file
-challenge_settings.py  reads challenge.yaml, and finds the targets and sites addresses from the configuration
-challenge_s3.py        reads the targets (parquet or CSV) from the challenge's S3 storage, with a key if it is private
-cleanup_forecasts.py   deletes forecast files the challenge has already processed
-check_forecast.py      checks a forecast file before you push it
-check_model.py         checks the model description in challenge-model.yaml against the challenge's questions
-model_questions_default.yaml   the default questions, used when the challenge's cannot be read
-MODEL_DESCRIPTION.md   how to answer the model description questions
+forecasts/             the forecast files (this example names them <theme>-<reference date>-<model_id>.csv.gz; any name works)
+model/                 the example model: what you replace with your own
+  forecast.R             makes a forecast and writes the file (R)
+  forecast.py            the same forecast, in Python only
+  gefs_weather.py        reads weather (any GEFS variables) from dynamical.org (Python)
+docs/MODEL_DESCRIPTION.md   how to answer the model description questions
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
-requirements.txt       the Python packages it needs
-.github/workflows/     optional: run forecast.R (or forecast.py) every day and commit the file;
+requirements.txt       the Python packages it needs, including challenge-tools
+.github/workflows/     optional: run the forecast every day and commit the file; check each push;
                        clean up forecasts the challenge has already read
 ```
+
+The checks and the clean-up are not in this repository: they are the `challenge` command of the
+**challenge-tools** package (installed by `requirements.txt`), the same for every submitting repository and
+every challenge. `challenge check-forecast FILE` checks a forecast file, `challenge check-model` the model
+description, `challenge cleanup` deletes forecast files the challenge has processed, and `challenge settings`
+prints the addresses found from `challenge.yaml`. Run them from this folder; `challenge --help` lists them.
 
 ## Describing your model
 
@@ -35,15 +36,15 @@ requirements.txt       the Python packages it needs
 whether it has parameters, drivers or data assimilation, and which sources of uncertainty the forecast
 includes. The answers are read by the challenge, so they must be written in a particular way.
 The questions and their valid answers are listed on the challenge's Instructions page.
-**[MODEL_DESCRIPTION.md](MODEL_DESCRIPTION.md) says how to choose, and gives the answers for this
+**[docs/MODEL_DESCRIPTION.md](docs/MODEL_DESCRIPTION.md) says how to choose, and gives the answers for this
 example.** Check yours before you push:
 
 ```sh
-python check_model.py     # errors: an answer the challenge would refuse; warnings: a likely mistake
-python check_model.py --questions    # the challenge's questions and their valid answers
+challenge check-model     # errors: an answer the challenge would refuse; warnings: a likely mistake
+challenge check-model --questions    # the challenge's questions and their valid answers
 ```
 
-`check_model.py` reads the challenge's own questions from its dashboard, so it checks what the
+`challenge check-model` reads the challenge's own questions from its dashboard, so it checks what the
 challenge will check. The same check runs on GitHub when `challenge-model.yaml` changes
 (`.github/workflows/check-model.yml`).
 
@@ -57,7 +58,7 @@ site list is, and where the challenge publishes the results for each file, so th
 data can be on any S3-compatible store or web server. To submit to another challenge, change
 those three lines; to point at one address directly, set `targets_url`, `sites_url` or
 `results_url` in the same file, or the environment variables `TARGETS_URL`, `SITES_URL`,
-`RESULTS_URL` and `CHALLENGE_CONFIG` (the environment wins). `python challenge_settings.py`
+`RESULTS_URL` and `CHALLENGE_CONFIG` (the environment wins). `challenge settings`
 prints what the scripts will use. The targets are read as parquet or CSV, told by the file name.
 
 ## The model
@@ -65,7 +66,7 @@ prints what the scripts will use. The targets are read as parquet or CSV, told b
 A regression of water temperature on air temperature, driven by an ensemble weather
 forecast, so the forecast is an **ensemble** of 31 members:
 
-1. **Weather from dynamical.org.** `gefs_weather.py` reads daily weather at each lake (by
+1. **Weather from dynamical.org.** `model/gefs_weather.py` reads daily weather at each lake (by
    default the 2 m air temperature; see *Choosing weather variables* for the other 26) from
    two [dynamical.org](https://dynamical.org) datasets of the NCEP Global Ensemble Forecast
    System (GEFS):
@@ -87,8 +88,8 @@ forecast, so the forecast is an **ensemble** of 31 members:
 
 ```sh
 pip install -r requirements.txt     # Python: icechunk, xarray, zarr, pystac, numpy, pandas, boto3, pyarrow
-Rscript forecast.R                  # R: readr and dplyr
-python forecast.py                  # or the same model in Python only
+Rscript model/forecast.R                  # R: readr and dplyr
+python model/forecast.py                  # or the same model in Python only
 ```
 
 It writes `forecasts/lakes-<today, UTC>-example_lake_model.csv.gz`: dated today, made from
@@ -122,16 +123,16 @@ and long-wave radiation, categorical rain/snow/ice, and more), the same in the a
 the forecast. Name the ones you want and both the Python script and `forecast.R` follow:
 
 ```sh
-python3 gefs_weather.py list                      # every variable: name, units, how a step is defined
+python3 model/gefs_weather.py list                      # every variable: name, units, how a step is defined
 
 # R: the regression uses whatever you list (comma separated, one coefficient each)
 WEATHER_VARIABLES=temperature_2m,downward_short_wave_radiation_flux_surface,wind_u_10m \
-  Rscript forecast.R
+  Rscript model/forecast.R
 
 # Python, by hand: the weather the lakes had, and each ensemble member's forecast
-python3 gefs_weather.py history  sites.csv history.csv  --date 2026-10-31 --days 365 \
+python3 model/gefs_weather.py history  sites.csv history.csv  --date 2026-10-31 --days 365 \
   --variables temperature_2m relative_humidity_2m
-python3 gefs_weather.py forecast sites.csv forecast.csv --date 2026-11-20 --horizon 30 \
+python3 model/gefs_weather.py forecast sites.csv forecast.csv --date 2026-11-20 --horizon 30 \
   --variables temperature_2m relative_humidity_2m
 ```
 
@@ -223,7 +224,7 @@ and the forecast files in `forecasts/`, and register its address
 (`https://huggingface.co/datasets/<you>/<name>`). Hugging Face stores `.gz`, `.parquet` and
 files over 10 MB with Git LFS; the challenge follows those pointers, so a `.csv.gz` works.
 Run the forecast wherever you like (a scheduled Space or job, or a GitHub Action that
-pushes to the Hub) and commit the new file; `cleanup_forecasts.py` also handles LFS files.
+pushes to the Hub) and commit the new file; `challenge cleanup` also handles LFS files.
 
 ## Submitting from your own computer
 
@@ -241,9 +242,9 @@ pip install -r requirements.txt
 
 # each time: bring your copy up to date, make the forecast, and push it
 git pull --rebase                      # picks up anything pushed from elsewhere
-python forecast.py                     # or: Rscript forecast.R, or any tool you like
+python model/forecast.py                     # or: Rscript model/forecast.R, or any tool you like
 git status                             # one new file in forecasts/
-python check_forecast.py forecasts/lakes-2026-11-20-example_lake_model.csv.gz   # exit status 0 = fine
+challenge check-forecast forecasts/lakes-2026-11-20-example_lake_model.csv.gz   # exit status 0 = fine
 # (checks the rows against the challenge in challenge.yaml; --challenge CONFIG adds others)
 git add forecasts/lakes-2026-11-20-example_lake_model.csv.gz   # the file it wrote
 git commit -m "Forecast for 2026-11-20"
@@ -256,7 +257,7 @@ git push
   it is seen, and later changes to it are ignored, so a corrected forecast needs a new
   reference date (a new file). Do not force-push or rewrite history over files you
   have already pushed.
-- **Check the file before you push.** `check_forecast.py --challenge <config>` (give the
+- **Check the file before you push.** `challenge check-forecast FILE --challenge <config>` (give the
   address of each challenge's `challenge_configuration.yaml`) says how many rows each
   challenge would keep and why it drops the rest. The model id must be the one in
   `challenge-model.yaml`, and the folder must be the `path` given there. A file the
@@ -271,11 +272,11 @@ git push
 The challenge picks the file up the next time it processes submissions, which it does once a day
 (see *Timing and the deadline* below). To see what happened to a
 file, read the list the challenge publishes for your model (the same one
-`cleanup_forecasts.py` uses). It has one row per file with a `status`, and a `reason` when
+`challenge cleanup` uses). It has one row per file with a `status`, and a `reason` when
 a file was rejected:
 
 ```sh
-python -c "import challenge_settings as c; from challenge_s3 import read_csv; print(read_csv(c.url('results_url') + '/example_lake_model.csv').tail())"
+python -c "from challenge_tools import settings as c; from challenge_tools.s3 import read_csv; print(read_csv(c.url('results_url') + '/example_lake_model.csv').tail())"
 ```
 
 For a private bucket, set `S3_KEY` and `S3_SECRET` (a read-only key) first. A status of
@@ -287,7 +288,7 @@ To make forecasts on a schedule from your own machine, run the same commands fro
 (or any scheduler), for example at 07:47 UTC and again at 11:47 (see *Timing and the deadline*):
 
 ```sh
-0 18 * * *  cd /path/to/this-repository && git pull --rebase && python forecast.py && git add forecasts && git commit -m "Forecast" && git push
+0 18 * * *  cd /path/to/this-repository && git pull --rebase && python model/forecast.py && git add forecasts && git commit -m "Forecast" && git push
 ```
 
 (The `&&` chain stops at the first failure, so a failed forecast pushes nothing.) If you
@@ -316,7 +317,7 @@ environment variables and nothing else changes:
 
 ```sh
 export S3_KEY=<key id> S3_SECRET=<application key>
-Rscript forecast.R        # also needs the paws.storage package (and nanoparquet, always)
+Rscript model/forecast.R        # also needs the paws.storage package (and nanoparquet, always)
 ```
 
 The script then reads the same address through the S3 API with the key: it downloads
@@ -331,14 +332,14 @@ Workflow permissions** to *Read and write permissions*.
 ## Cleaning up forecasts the challenge already has
 
 A daily forecast adds a file to `forecasts/` every day. Once the challenge has read a file
-it keeps its own copy, so the one here can go. `cleanup_forecasts.py` deletes the files the
+it keeps its own copy, so the one here can go. `challenge cleanup` deletes the files the
 challenge has processed and keeps the rest:
 
 ```sh
-python cleanup_forecasts.py --dry-run    # say what would be deleted
-python cleanup_forecasts.py              # delete it
-python cleanup_forecasts.py --keep 3     # but keep the newest 3 forecasts the challenge has
-python cleanup_forecasts.py --keep-days 7   # but keep everything from the last 7 days
+challenge cleanup --dry-run    # say what would be deleted
+challenge cleanup              # delete it
+challenge cleanup --keep 3     # but keep the newest 3 forecasts the challenge has
+challenge cleanup --keep-days 7   # but keep everything from the last 7 days
 ```
 
 It does not look for the forecast data themselves on the S3 storage; it reads the list the

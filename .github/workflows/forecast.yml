@@ -1,5 +1,5 @@
 # Makes a new forecast each day and commits it to forecasts/, where the
-# challenge finds it. Runs the forecast.R in this repository.
+# challenge finds it. Runs model/forecast.R in this repository.
 #
 # The schedule is off: turn it on once the repository is registered with the
 # challenge (see README.md), and the challenge's targets are published.
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The weather comes from dynamical.org through Python (gefs_weather.py).
+      # The weather comes from dynamical.org through Python (model/gefs_weather.py).
       # zarr 3 and icechunk need Python 3.11 or newer, which the image may not have, so
       # uv installs one in a virtual environment.
       - name: Install Python and the weather packages
@@ -61,7 +61,7 @@ jobs:
         env:
           S3_KEY: ${{ secrets.S3_KEY }}
           S3_SECRET: ${{ secrets.S3_SECRET }}
-        run: Rscript forecast.R
+        run: Rscript model/forecast.R
 
       - name: Commit the forecast
         run: |

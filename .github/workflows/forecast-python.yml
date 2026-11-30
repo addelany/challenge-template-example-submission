@@ -1,5 +1,5 @@
-# The same daily forecast as forecast.yml, made with forecast.py (Python only): installs
-# the packages in requirements.txt, runs forecast.py and commits the new file to
+# The same daily forecast as forecast.yml, made with model/forecast.py (Python only): installs
+# the packages in requirements.txt, runs model/forecast.py and commits the new file to
 # forecasts/, where the challenge finds it. Use this workflow or forecast.yml, not both:
 # they write the same file.
 #
@@ -45,7 +45,7 @@ jobs:
         env:
           S3_KEY: ${{ secrets.S3_KEY }}
           S3_SECRET: ${{ secrets.S3_SECRET }}
-        run: python forecast.py
+        run: python model/forecast.py
 
       - name: Commit the forecast
         run: |

@@ -32,7 +32,7 @@ file it has read.
 Replace the "Forecast" section with your own model; keep the rest, which reads the targets
 and the weather and writes the file in the format the challenge expects.
 
-Run from the repository root:  python forecast.py
+Run from the repository root:  python model/forecast.py
 Needs the packages in requirements.txt (pip install -r requirements.txt).
 
 Environment variables (all optional)
@@ -46,7 +46,7 @@ Environment variables (all optional)
   CHALLENGE_CONFIG  the challenge's configuration file, instead of the one in challenge.yaml
   TRAIN_DAYS      days of history for the regression (default: 365)
   WEATHER_VARIABLES  the GEFS variables to regress on, comma separated (default:
-                  temperature_2m). Names come from `python gefs_weather.py list`; add :max,
+                  temperature_2m). Names come from `python model/gefs_weather.py list`; add :max,
                   :min, :mean or :sum to choose the daily statistic, e.g.
                   temperature_2m,downward_short_wave_radiation_flux_surface,wind_u_10m
   S3_KEY, S3_SECRET  a key that can read the challenge's bucket. Set both when the bucket is
@@ -61,8 +61,8 @@ import numpy as np
 import pandas as pd
 
 import gefs_weather as gefs
-import challenge_settings as challenge
-from challenge_s3 import read_table
+from challenge_tools import settings as challenge
+from challenge_tools.s3 import read_table
 
 PROJECT_ID = challenge.settings()["project_id"]   # the challenge's project_id (challenge.yaml)
 THEME = challenge.settings()["theme"]             # prefix of the file name (challenge.yaml)

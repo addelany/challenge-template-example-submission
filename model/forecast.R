@@ -29,7 +29,7 @@
 # Replace the "Forecast" section with your own model; keep the rest, which reads the
 # targets and the weather and writes the file in the format the challenge expects.
 #
-# Run from the repository root:  Rscript forecast.R
+# Run from the repository root:  Rscript model/forecast.R
 # Needs the R packages readr and dplyr, and Python with the packages in
 # requirements.txt (pip install -r requirements.txt) for the weather.
 #
@@ -189,7 +189,7 @@ if (is_url(sites_url)) download.file(sites_url, sites_file, quiet = TRUE) else i
 # Runs gefs_weather.py for the chosen variables and reads back the CSV it writes.
 gefs <- function(mode, ...) {
   out <- tempfile(fileext = ".csv")
-  status <- system2(python, c("gefs_weather.py", mode, sites_file, out, ...,
+  status <- system2(python, c("model/gefs_weather.py", mode, sites_file, out, ...,
                               "--variables", weather_variables))
   # 75: the run asked for is not complete in the dataset yet (see gefs_weather.py).
   if (identical(as.integer(status), 75L)) {
@@ -197,7 +197,7 @@ gefs <- function(mode, ...) {
     quit(save = "no", status = 0)
   }
   if (status != 0 || !file.exists(out)) {
-    stop("gefs_weather.py failed. Is Python set up? Try: pip install -r requirements.txt",
+    stop("model/gefs_weather.py failed. Is Python set up? Try: pip install -r requirements.txt",
          call. = FALSE)
   }
   read_csv(out, show_col_types = FALSE, progress = FALSE)

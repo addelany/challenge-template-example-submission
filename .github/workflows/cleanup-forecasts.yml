@@ -1,7 +1,7 @@
 # Removes forecast files from forecasts/ once the challenge has them on its S3 storage,
 # so the repository does not fill up with files the challenge has already read. It
 # compares each file here with the list the challenge publishes of what it processed
-# (see cleanup_forecasts.py) and deletes only files it has processed, exactly as they
+# (`challenge cleanup`, from the challenge-tools package) and deletes only files it has processed, exactly as they
 # are here. Nothing is deleted if the list cannot be read.
 #
 # Run it by hand from the Actions tab (tick "Dry run" first to see what it would
@@ -49,8 +49,8 @@ jobs:
           python-version: '3.12'
 
       # Only what the clean-up needs, not the weather packages of requirements.txt.
-      - name: Install the packages
-        run: pip install pandas pyyaml boto3
+      - name: Install the tools
+        run: pip install "challenge-tools[s3] @ git+https://github.com/eco4cast/challenge-ci@main#subdirectory=python"
 
       - name: Delete the forecasts the challenge has
         env:
@@ -64,7 +64,7 @@ jobs:
         run: |
           args=(--keep "${KEEP:-0}" --keep-days "${KEEP_DAYS:-0}")
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
-          python cleanup_forecasts.py "${args[@]}"
+          challenge cleanup "${args[@]}"
 
       - name: Commit the deletions
         if: ${{ !inputs.dry_run }}

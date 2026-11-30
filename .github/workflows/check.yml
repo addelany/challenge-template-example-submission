@@ -1,0 +1,24 @@
+# Check each push and pull request: the model description in challenge-model.yaml, and the forecast
+# files that were added or changed, against the challenge's own rules (challenge.yaml names the
+# challenge). It runs the challenge-tools package's checks (`challenge check-model` and
+# `challenge check-forecast`) through the challenge engine's reusable workflow, so there is nothing
+# here to keep up to date: change the version after @ to move to a new release. A problem fails the
+# run; a warning does not.
+name: check
+
+on:
+  push:
+    paths:
+      - challenge-model.yaml
+      - challenge.yaml
+      - 'forecasts/**'
+  pull_request:
+    paths:
+      - challenge-model.yaml
+      - challenge.yaml
+      - 'forecasts/**'
+  workflow_dispatch:
+
+jobs:
+  check:
+    uses: eco4cast/challenge-ci/.github/workflows/_check-submission.yaml@main

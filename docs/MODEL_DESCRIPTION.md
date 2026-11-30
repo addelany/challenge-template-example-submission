@@ -8,15 +8,15 @@ about uncertainty asks whether *the spread of the forecast you push* includes th
 Check your answers before you push:
 
 ```sh
-python check_model.py            # challenge-model.yaml; add a path to check another file
-python check_model.py --questions   # the questions, their valid answers and how to choose
+challenge check-model            # challenge-model.yaml; add a path to check another file
+challenge check-model --questions   # the questions, their valid answers and how to choose
 ```
 
 **The questions and their valid answers are the challenge's own**, so they are not repeated here: they
 are listed on the challenge's Instructions page (a table of every key, the question, the answers it
-accepts and a line on how to choose), and `check_model.py` reads the same list from the challenge's
+accepts and a line on how to choose), and `challenge check-model` reads the same list from the challenge's
 dashboard (`data/model_questions.json`, found through `challenge.yaml`). If the challenge changes a
-question, the check follows. Without network it uses the defaults in `model_questions_default.yaml`.
+question, the check follows. Without network it uses the defaults that ship with the `challenge-tools` package.
 
 The check lists **errors** (an answer the challenge would refuse when you register: it is not one of the
 valid answers) and **warnings** (a likely mistake, a question left out, a model type outside the usual

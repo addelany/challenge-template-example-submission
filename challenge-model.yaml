@@ -2,8 +2,8 @@
 # The challenge reads this file from the default branch every time it processes
 # submissions, so edits reach the model's catalog entry without anything else.
 # Keys after `path` are the model's description: the questions of the challenge's registration
-# form. The challenge's Instructions page lists them with their valid answers, MODEL_DESCRIPTION.md
-# says how to choose, and `python check_model.py` checks them.
+# form. The challenge's Instructions page lists them with their valid answers, docs/MODEL_DESCRIPTION.md
+# says how to choose, and `challenge check-model` checks them.
 challenge: templatecast            # the challenge's project_id
 models:
   - model_id: example_lake_model   # must match the model_id in the file names

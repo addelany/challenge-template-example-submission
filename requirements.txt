@@ -4,6 +4,7 @@ zarr
 pystac
 numpy
 pandas
-boto3
-pyyaml
-pyarrow
+# The checks, the clean-up and the readers of the challenge's targets (the `challenge` command), shared by
+# every submitting repository. [s3] reads a private bucket with a key; [parquet] reads the targets.
+# Pin a release instead of main, e.g. ...challenge-ci@v0.2.0#subdirectory=python
+challenge-tools[s3,parquet] @ git+https://github.com/eco4cast/challenge-ci@main#subdirectory=python

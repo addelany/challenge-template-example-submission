@@ -9,7 +9,7 @@ theme: lakes                   # the target group's theme: the prefix of the fil
 # The challenge's configuration file (challenge_configuration.yaml): a path, or an https://
 # address of the raw file (a git host's "raw" link). The scripts read the addresses they need
 # from it: the targets (the group's targets_parquet_file, or its targets_file), the sites
-# (sites.metadata_url) and, for cleanup_forecasts.py, where the challenge publishes what it
+# (sites.metadata_url) and, for `challenge cleanup`, where the challenge publishes what it
 # did with each file (<forecasts_bucket>/submission_results).
 config: https://raw.githubusercontent.com/rqthomas/challenge-template/main/challenge_configuration.yaml
 
