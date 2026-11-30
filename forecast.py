@@ -39,8 +39,11 @@ Environment variables (all optional)
   REFERENCE_DATE  the day the forecast starts from, YYYY-MM-DD (default: today, UTC). The
                   weather is the GEFS run of the day before, and the file is named for this date.
   FORCE           set to 1 to replace a file that already exists (it is kept by default)
-  TARGETS_URL     where to read the challenge's targets (default: the published file)
-  SITES_URL       the challenge's site list, with each lake's latitude and longitude
+  TARGETS_URL     where to read the challenge's targets (parquet or CSV); default: the address
+                  in the challenge's configuration file, named in challenge.yaml
+  SITES_URL       the challenge's site list, with each lake's latitude and longitude (default:
+                  likewise from the configuration file)
+  CHALLENGE_CONFIG  the challenge's configuration file, instead of the one in challenge.yaml
   TRAIN_DAYS      days of history for the regression (default: 365)
   WEATHER_VARIABLES  the GEFS variables to regress on, comma separated (default:
                   temperature_2m). Names come from `python gefs_weather.py list`; add :max,
@@ -58,10 +61,11 @@ import numpy as np
 import pandas as pd
 
 import gefs_weather as gefs
-from challenge_s3 import read_parquet
+import challenge_settings as challenge
+from challenge_s3 import read_table
 
-PROJECT_ID = "templatecast"          # the challenge's project_id
-THEME = "lakes"                      # prefix of the file name, from the challenge
+PROJECT_ID = challenge.settings()["project_id"]   # the challenge's project_id (challenge.yaml)
+THEME = challenge.settings()["theme"]             # prefix of the file name (challenge.yaml)
 MODEL_ID = "example_lake_model"      # must match challenge-model.yaml
 HORIZON = 30                         # days ahead of the reference date (yesterday's run reaches 34)
 
@@ -74,12 +78,9 @@ if file.exists() and os.environ.get("FORCE") != "1":
     print(f"{file} exists already; not making it again (FORCE=1 replaces it).")
     sys.exit(0)
 train_days = int(os.environ.get("TRAIN_DAYS", "365"))
-targets_url = os.environ.get("TARGETS_URL") or (
-    "https://s3.us-east-005.backblazeb2.com/template-challenge/targets/"
-    f"project_id={PROJECT_ID}/duration=P1D/lakes-targets.parquet"
-)
-sites_url = os.environ.get("SITES_URL") or (
-    "https://raw.githubusercontent.com/rqthomas/challenge-template/main/sites.csv")
+# Where the targets and the sites are comes from challenge.yaml (or TARGETS_URL / SITES_URL).
+targets_url = challenge.url("targets_url")
+sites_url = challenge.url("sites_url")
 # The weather variables to download and regress on: any names `gefs_weather.py list` prints.
 weather_variables = [v.strip() for v in
                      os.environ.get("WEATHER_VARIABLES", "temperature_2m").split(",")]
@@ -88,7 +89,7 @@ weather_columns = [v.replace(":", "_") for v in weather_variables]
 
 
 # Targets: the observed water temperature -----------------------------------------
-targets = read_parquet(targets_url)   # by URL, or with S3_KEY / S3_SECRET for a private bucket
+targets = read_table(targets_url)   # by URL, or with S3_KEY / S3_SECRET for a private bucket
 targets = targets[(targets["variable"] == "temperature") & targets["observation"].notna()].copy()
 targets["date"] = pd.to_datetime(targets["datetime"], utc=True).dt.tz_localize(None).dt.normalize()
 targets = targets[targets["date"] <= reference_date]

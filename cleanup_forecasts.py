@@ -2,7 +2,7 @@
 """Delete forecast files from this repository once every challenge has handled them.
 
 Each challenge reads a new file in forecasts/ once and publishes what it did with every file,
-for each model, at <bucket>/submission_results/<model_id>.csv: the file's path, its git blob
+for each model, at <results folder>/<model_id>.csv: the file's path, its git blob
 SHA (the fingerprint git keeps of the file's contents) and a status. One file can go to
 several challenges (every challenge block in challenge-model.yaml), so a forecast is deleted
 here only when *each* of those challenges says it has handled *this exact file*: the same
@@ -21,16 +21,19 @@ Needs the packages in requirements.txt (pip install -r requirements.txt).
                  have it (default 0: nothing is kept for its age). A forecast's age is
                  today minus its reference date, so --keep-days 7 keeps the files whose
                  reference date is 7 days ago or later.
-  --challenge NAME=URL  the bucket of a challenge listed in challenge-model.yaml (repeat for
-                 each). The default challenge below needs no flag.
+  --challenge NAME=URL  another challenge listed in challenge-model.yaml (repeat for each):
+                 its configuration file (a path or an https:// address ending .yaml) or the
+                 folder where it publishes its results (<forecasts_bucket>/submission_results).
+                 The challenge in challenge.yaml needs no flag.
   --today DATE   treat DATE (YYYY-MM-DD) as today, for testing (default: today, UTC)
 
 The two protections are independent: a forecast is kept if it is among the newest N the
 challenges have or is from the last D days.
 
 Environment variables (all optional)
-  S3_BASE_URL  the default challenge's bucket (default: the template challenge's)
-  CHALLENGE    the default challenge's project_id
+  RESULTS_URL  the folder where the default challenge publishes its results (default: from the
+               challenge's configuration file, named in challenge.yaml)
+  CHALLENGE_CONFIG  that configuration file, instead of the one in challenge.yaml
   S3_KEY, S3_SECRET  a key that can read the challenges' buckets. Set both when a bucket is
                private (ask the challenge for a read-only key).
 """
@@ -46,10 +49,9 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+import challenge_settings as cs
 from challenge_s3 import read_csv
 
-S3_BASE_URL = os.environ.get("S3_BASE_URL") or "https://s3.us-east-005.backblazeb2.com/template-challenge"
-CHALLENGE = os.environ.get("CHALLENGE") or "templatecast"
 DONE = ("processed", "skipped")
 
 
@@ -94,9 +96,18 @@ def reference_date(path):
     return pd.to_datetime(column).dt.date.min()
 
 
-def results_for(base_url, model_id, cache):
+def results_folder(spec):
+    """Where a challenge publishes its results: `spec` is that folder, or the challenge's
+    configuration file (ending .yaml or .yml), from which it is read."""
+    if spec.endswith((".yaml", ".yml")):
+        config = cs.challenge_config(spec)
+        return f"https://{config['endpoint']}/{config['forecasts_bucket'].strip('/')}/submission_results"
+    return spec
+
+
+def results_for(folder, model_id, cache):
     """The challenge's published results for a model, read once."""
-    url = f"{base_url.rstrip('/')}/submission_results/{model_id}.csv"
+    url = f"{folder.rstrip('/')}/{model_id}.csv"
     if url not in cache:
         try:
             cache[url] = read_csv(url)
@@ -125,25 +136,28 @@ def main():
     parser.add_argument("--keep-days", type=int, default=0,
                         help="keep every forecast from the last D days, handled or not")
     parser.add_argument("--challenge", action="append", default=[], metavar="NAME=URL",
-                        help="the bucket of a challenge in challenge-model.yaml (repeatable)")
+                        help="another challenge in challenge-model.yaml: its configuration file or results folder (repeatable)")
     parser.add_argument("--today", help="treat this date (YYYY-MM-DD) as today, for testing")
     args = parser.parse_args()
     today = (datetime.date.fromisoformat(args.today) if args.today
              else datetime.datetime.now(datetime.timezone.utc).date())
     oldest_kept = today - datetime.timedelta(days=args.keep_days)
 
-    urls = {CHALLENGE: S3_BASE_URL}
+    urls = {}
     for item in args.challenge:
-        name, _, url = item.partition("=")
-        if not url:
+        name, _, spec = item.partition("=")
+        if not spec:
             sys.exit(f"--challenge needs NAME=URL, got '{item}'")
-        urls[name] = url
+        urls[name] = results_folder(spec)
     wanted = challenges_in()
+    default = cs.settings()["project_id"]
+    if default in wanted and default not in urls:
+        urls[default] = cs.url("results_url")
     unknown = [name for name in wanted if name not in urls]
     if unknown:
         sys.exit(f"challenge-model.yaml lists {unknown} but no bucket is known for "
                  + ("it" if len(unknown) == 1 else "them")
-                 + "; pass --challenge NAME=<bucket URL> for each. Nothing was deleted.")
+                 + "; pass --challenge NAME=<configuration file or results folder> for each. Nothing was deleted.")
 
     folders = sorted({folder for models in wanted.values() for _, folder in models})
     cache, deletable, kept = {}, [], []

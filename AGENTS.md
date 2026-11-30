@@ -34,8 +34,9 @@ python cleanup_forecasts.py --dry-run  # what the challenge has already processe
 ```
 
 `forecast.py` and `forecast.R` read these environment variables (all optional):
-`REFERENCE_DATE` (YYYY-MM-DD), `TARGETS_URL` (a parquet file or URL; a local file works, for
-offline runs),
+`REFERENCE_DATE` (YYYY-MM-DD), `TARGETS_URL` (a parquet or CSV file or URL; a local file works,
+for offline runs; by default the address in the challenge's configuration file, which
+`challenge.yaml` names, so no address is written into the code),
 `SITES_URL`, `TRAIN_DAYS`, `WEATHER_VARIABLES` and, for a private bucket, `S3_KEY` and
 `S3_SECRET`. The header of each script lists them.
 

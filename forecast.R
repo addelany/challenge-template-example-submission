@@ -53,8 +53,46 @@
 library(readr)
 library(dplyr)
 
-project_id <- "templatecast"          # the challenge's project_id
-theme <- "lakes"                      # prefix of the file name, from the challenge
+# Where the challenge is: challenge.yaml (not this code) names it ------------------
+# It gives the project_id, the theme (the prefix of the file names) and the challenge's
+# configuration file, a path or any https:// address. The addresses of the targets and the
+# sites are read from that file, so they can be on any store or host. Each can be set
+# instead in challenge.yaml or in the environment (TARGETS_URL, SITES_URL; CHALLENGE_CONFIG
+# for the configuration file), and the environment wins.
+challenge <- yaml::read_yaml("challenge.yaml")
+if (nzchar(Sys.getenv("CHALLENGE_CONFIG"))) challenge$config <- Sys.getenv("CHALLENGE_CONFIG")
+project_id <- challenge$project_id    # the challenge's project_id
+theme <- challenge$theme              # prefix of the file name, from the challenge
+
+is_url <- function(x) grepl("^https?://", x)
+# `name`, written relative to the file at `source`, as an address.
+relative_to <- function(source, name) {
+  if (is_url(name) || grepl("^[/~]", name)) return(name)
+  if (is_url(source)) return(paste0(sub("[^/]*$", "", source), name))
+  file.path(dirname(normalizePath(source)), name)
+}
+# The address named `name` (targets_url or sites_url): from the environment, challenge.yaml,
+# or the challenge's configuration file.
+challenge_url <- function(name) {
+  chosen <- Sys.getenv(toupper(name))
+  if (nzchar(chosen)) return(chosen)
+  if (!is.null(challenge[[name]])) return(challenge[[name]])
+  if (is.null(challenge$config)) {
+    stop("No ", name, ": set `config` (the challenge's configuration file) or `", name,
+         "` in challenge.yaml, or ", toupper(name), " in the environment.")
+  }
+  config <- yaml::yaml.load(paste(readLines(challenge$config, warn = FALSE), collapse = "\n"))
+  if (name == "targets_url") {
+    group <- Filter(function(g) identical(tolower(g$theme %||% ""), tolower(theme)),
+                    config$target_groups)[[1]]
+    group$targets_parquet_file %||% group$targets_file
+  } else {
+    sites <- config$sites$metadata_url %||% config$catalog_config$site_metadata_url
+    relative_to(challenge$config, sites)
+  }
+}
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 model_id <- "example_lake_model"      # must match challenge-model.yaml
 horizon <- 30                         # days ahead of the reference date (yesterday's run reaches 34)
 
@@ -72,39 +110,45 @@ python <- Sys.getenv("PYTHON", "python3")
 weather_variables <- trimws(strsplit(Sys.getenv("WEATHER_VARIABLES", "temperature_2m"), ",")[[1]])
 # The columns they come back in: "temperature_2m:max" is the column temperature_2m_max.
 weather_columns <- sub(":", "_", weather_variables, fixed = TRUE)
-targets_url <- Sys.getenv("TARGETS_URL", paste0(
-  "https://s3.us-east-005.backblazeb2.com/template-challenge/targets/",
-  "project_id=", project_id, "/duration=P1D/lakes-targets.parquet"
-))
-sites_url <- Sys.getenv("SITES_URL",
-  "https://raw.githubusercontent.com/rqthomas/challenge-template/main/sites.csv")
+targets_url <- challenge_url("targets_url")
+sites_url <- challenge_url("sites_url")
 
 # Reading the targets -----------------------------------------------------------
-# The targets are a parquet file (the challenge's native format; a CSV copy is in the
-# targets-csv folder). A public bucket is read by its URL: the file is downloaded to a
-# temporary file and read with nanoparquet, a small package with nothing else to install
-# (arrow::read_parquet(url) works too, if you have arrow). With S3_KEY and S3_SECRET set,
-# the same address is read through the S3 API with the key, which also works when the
-# bucket is private. (paws.storage is the S3 client; it is plain R.)
+# The targets are normally a parquet file (the challenge's native format; a CSV copy of
+# the same rows is kept too, and either is read, told by the file name). A public store is
+# read by its URL: a parquet file is downloaded to a temporary file and read with
+# nanoparquet, a small package with nothing else to install (arrow::read_parquet(url) works
+# too, if you have arrow). With S3_KEY and S3_SECRET set, the same address is read through
+# the S3 API with the key, which also works when the bucket is private. (paws.storage is
+# the S3 client; it is plain R.)
 read_targets <- function(url) {
   key <- Sys.getenv("S3_KEY")
   secret <- Sys.getenv("S3_SECRET")
-  local <- tempfile(fileext = ".parquet")
+  parquet <- grepl("\\.parquet(\\?.*)?$", url)
+  read_local <- function(path) {
+    if (parquet) tibble::as_tibble(nanoparquet::read_parquet(path)) else
+      read_csv(path, show_col_types = FALSE, progress = FALSE)
+  }
+  local <- tempfile(fileext = if (parquet) ".parquet" else if (grepl("\\.gz$", url)) ".csv.gz" else ".csv")
   on.exit(unlink(local))
-  if (!grepl("^https?://", url) || !nzchar(key) || !nzchar(secret)) {
-    if (grepl("^https?://", url)) {
+  if (!is_url(url) || !nzchar(key) || !nzchar(secret)) {
+    if (is_url(url)) {
       utils::download.file(url, local, mode = "wb", quiet = TRUE)
     } else {
       local <- url                       # a path on this machine
     }
-    return(tibble::as_tibble(nanoparquet::read_parquet(local)))
+    return(read_local(local))
   }
   # https://<endpoint>/<bucket>/<object>
   parts <- regmatches(url, regexec("^(https?://[^/]+)/([^/]+)/(.+)$", url))[[1]]
   endpoint <- parts[2]
-  # Backblaze B2 endpoints name their region: s3.<region>.backblazeb2.com
-  region <- sub("^https?://s3\\.([a-z0-9-]+)\\.backblazeb2\\.com$", "\\1", endpoint)
-  if (identical(region, endpoint)) region <- "us-east-1"
+  # The signing region: S3_REGION, else the one an endpoint named s3.<region>.<domain> carries
+  # (AWS, Backblaze B2, Wasabi, ...), else us-east-1, which stores that ignore it accept.
+  region <- Sys.getenv("S3_REGION")
+  if (!nzchar(region)) {
+    named <- regmatches(endpoint, regexec("^https?://s3[.-]([a-z0-9-]+)\\.", endpoint))[[1]]
+    region <- if (length(named) == 2) named[2] else "us-east-1"
+  }
   config <- list(
     credentials = list(creds = list(access_key_id = key, secret_access_key = secret)),
     endpoint = endpoint, region = region, s3_force_path_style = TRUE
@@ -117,7 +161,7 @@ read_targets <- function(url) {
   )
   body <- s3$get_object(Bucket = parts[3], Key = parts[4])$Body
   writeBin(body, local)
-  tibble::as_tibble(nanoparquet::read_parquet(local))
+  read_local(local)
 }
 
 # Targets: the observed water temperature -----------------------------------------
@@ -133,7 +177,7 @@ message("Targets: ", nrow(targets), " observations at ", n_distinct(targets$site
 # Weather: NOAA GEFS from dynamical.org -------------------------------------------
 # The lakes' coordinates come from the challenge's site list.
 sites_file <- tempfile(fileext = ".csv")
-download.file(sites_url, sites_file, quiet = TRUE)
+if (is_url(sites_url)) download.file(sites_url, sites_file, quiet = TRUE) else invisible(file.copy(sites_url, sites_file))
 
 # Runs gefs_weather.py for the chosen variables and reads back the CSV it writes.
 gefs <- function(mode, ...) {

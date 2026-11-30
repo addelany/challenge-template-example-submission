@@ -11,7 +11,7 @@ model_id and reference_datetime columns.
 One file can go to several challenges, and each keeps only the rows that belong to it. Give
 --challenge the challenge's challenge_configuration.yaml (a path or an https:// address),
 once for each challenge you submit to, and the rows each challenge would keep and drop are
-listed, with the reason. A row is kept when its project_id label is empty or the challenge's,
+listed, with the reason. Without --challenge the challenge named in challenge.yaml is used. A row is kept when its project_id label is empty or the challenge's,
 its variable and duration are forecast by a target group, and its site is one of that group's
 sites.
 
@@ -20,11 +20,11 @@ pyyaml.
 """
 import argparse
 import sys
-from pathlib import Path
-from urllib.parse import urljoin
 
 import pandas as pd
 import yaml
+
+from challenge_settings import load_text, relative_to, settings
 
 NEED = ["model_id", "reference_datetime", "datetime", "duration", "site_id", "variable",
         "family", "parameter", "prediction"]
@@ -66,25 +66,13 @@ def check(path):
     return summary, problems, d
 
 
-def load_text(source):
-    if source.startswith(("http://", "https://")):
-        import urllib.request
-        with urllib.request.urlopen(source) as response:
-            return response.read().decode()
-    return Path(source).read_text()
-
-
 def challenge_rules(source):
     """(project_id, {(variable, duration): set of site ids}, min reference date) of a challenge."""
     config = yaml.safe_load(load_text(source))
     sites_cfg = config.get("sites") or {}
     sites_url = sites_cfg.get("metadata_url") or (config.get("catalog_config") or {}).get(
         "site_metadata_url")
-    if not sites_url.startswith(("http://", "https://")) and not Path(sites_url).is_absolute():
-        base = source if source.startswith("http") else str(Path(source).resolve())
-        sites_url = urljoin(base, sites_url) if source.startswith("http") else str(
-            Path(base).parent / sites_url)
-    sites = pd.read_csv(sites_url)
+    sites = pd.read_csv(relative_to(source, sites_url))
     id_column = (sites_cfg.get("columns") or {}).get("site_id", "field_site_id")
     allowed = {}
     for name, group in (config.get("target_groups") or {}).items():
@@ -126,6 +114,8 @@ def main():
     summary, problems, d = check(args.file)
     if summary:
         print(summary)
+    if not args.challenge and settings().get("config"):
+        args.challenge = [settings()["config"]]
     for source in args.challenge:
         if problems and not summary:
             break

@@ -3,8 +3,9 @@
 Used by forecast.py (the targets, a parquet file) and cleanup_forecasts.py (what the
 challenge has processed, CSV files). A public bucket is read by its URL. With S3_KEY and S3_SECRET set, the same
 address is read through the S3 API with the key, which also works when the bucket is
-private (this uses boto3). A bucket on Backblaze B2 (s3.<region>.backblazeb2.com) is
-signed for its region.
+private (this uses boto3). The signing region is read from an endpoint named
+s3.<region>.<domain> (AWS, Backblaze B2, Wasabi, ...), or set S3_REGION; otherwise it is
+us-east-1, which stores that ignore the region accept.
 """
 import io
 import os
@@ -21,11 +22,12 @@ def _private_object(url):
 
     parts = urlparse(url)                           # https://<endpoint>/<bucket>/<object>
     bucket, _, name = parts.path.lstrip("/").partition("/")
-    region = re.match(r"^s3\.([a-z0-9-]+)\.backblazeb2\.com$", parts.netloc)
+    region = os.environ.get("S3_REGION") or (
+        (re.match(r"^s3[.-]([a-z0-9-]+)\.", parts.netloc) or [None, None])[1])
     s3 = boto3.client(
         "s3", endpoint_url=f"{parts.scheme}://{parts.netloc}",
         aws_access_key_id=key, aws_secret_access_key=secret,
-        region_name=region.group(1) if region else "us-east-1",
+        region_name=region or "us-east-1",
         config=Config(s3={"addressing_style": "path"}),
     )
     return s3.get_object(Bucket=bucket, Key=name)["Body"].read(), name
@@ -50,3 +52,8 @@ def read_parquet(url):
         return pd.read_parquet(url)                 # needs pyarrow
     body, _ = _private_object(url)
     return pd.read_parquet(io.BytesIO(body))
+
+
+def read_table(url):
+    """Read the targets from `url`: parquet, or a CSV (.csv or .csv.gz), told by the name."""
+    return read_parquet(url) if url.split("?")[0].endswith(".parquet") else read_csv(url)

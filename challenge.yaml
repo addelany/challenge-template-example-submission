@@ -1,0 +1,20 @@
+# The challenge this example submits to. Every address the scripts use comes from here (or
+# from the environment variable of the same name in capitals), so nothing in the code is tied
+# to one store or one git host: the challenge's files can be on any S3-compatible store or web
+# server, and its configuration file on any git host or a local copy.
+#
+# To submit to another challenge, change these three lines.
+project_id: templatecast       # the challenge's project_id
+theme: lakes                   # the target group's theme: the prefix of the file names
+# The challenge's configuration file (challenge_configuration.yaml): a path, or an https://
+# address of the raw file (a git host's "raw" link). The scripts read the addresses they need
+# from it: the targets (the group's targets_parquet_file, or its targets_file), the sites
+# (sites.metadata_url) and, for cleanup_forecasts.py, where the challenge publishes what it
+# did with each file (<forecasts_bucket>/submission_results).
+config: https://raw.githubusercontent.com/rqthomas/challenge-template/main/challenge_configuration.yaml
+
+# Optional: use these addresses instead of what the configuration says. Each can also be set
+# in the environment (CHALLENGE_CONFIG, TARGETS_URL, SITES_URL, RESULTS_URL), which wins.
+# targets_url: https://example.org/targets/lakes-targets.parquet     # parquet or CSV
+# sites_url: https://example.org/sites.csv
+# results_url: https://example.org/forecasts/submission_results

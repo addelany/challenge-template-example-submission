@@ -6,8 +6,8 @@
 #
 # Run it by hand from the Actions tab (tick "Dry run" first to see what it would
 # delete), or switch the schedule on. If the challenge's bucket is private, add the
-# secrets S3_KEY and S3_SECRET (a read-only key); a repository variable S3_BASE_URL
-# names a different bucket than the script's default.
+# secrets S3_KEY and S3_SECRET (a read-only key). The challenge it asks comes from
+# challenge.yaml; the repository variables RESULTS_URL and CHALLENGE_CONFIG can name another.
 name: cleanup-forecasts
 
 on:
@@ -54,7 +54,8 @@ jobs:
 
       - name: Delete the forecasts the challenge has
         env:
-          S3_BASE_URL: ${{ vars.S3_BASE_URL }}
+          RESULTS_URL: ${{ vars.RESULTS_URL }}
+          CHALLENGE_CONFIG: ${{ vars.CHALLENGE_CONFIG }}
           S3_KEY: ${{ secrets.S3_KEY }}
           S3_SECRET: ${{ secrets.S3_SECRET }}
           DRY_RUN: ${{ inputs.dry_run }}

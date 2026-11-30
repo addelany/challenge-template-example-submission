@@ -15,7 +15,9 @@ forecasts/             the forecast files (this example names them <theme>-<refe
 forecast.R             makes a forecast and writes the file (R)
 forecast.py            the same forecast, in Python only
 gefs_weather.py        reads weather (any GEFS variables) from dynamical.org (Python)
-challenge_s3.py        reads a CSV from the challenge's S3 storage, with a key if it is private
+challenge.yaml         which challenge this submits to: its project_id, theme and configuration file
+challenge_settings.py  reads challenge.yaml, and finds the targets and sites addresses from the configuration
+challenge_s3.py        reads the targets (parquet or CSV) from the challenge's S3 storage, with a key if it is private
 cleanup_forecasts.py   deletes forecast files the challenge has already processed
 check_forecast.py      checks a forecast file before you push it
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
@@ -23,6 +25,19 @@ requirements.txt       the Python packages it needs
 .github/workflows/     optional: run forecast.R (or forecast.py) every day and commit the file;
                        clean up forecasts the challenge has already read
 ```
+
+## Which challenge: `challenge.yaml`
+
+No address is written into the code. `challenge.yaml` names the challenge (its `project_id`,
+its `theme`, the prefix of the file names) and its **configuration file**, a path or the raw
+address of `challenge_configuration.yaml` on any git host. The scripts read from that file
+where the targets are (the group's `targets_parquet_file`, or its `targets_file`), where the
+site list is, and where the challenge publishes the results for each file, so the challenge's
+data can be on any S3-compatible store or web server. To submit to another challenge, change
+those three lines; to point at one address directly, set `targets_url`, `sites_url` or
+`results_url` in the same file, or the environment variables `TARGETS_URL`, `SITES_URL`,
+`RESULTS_URL` and `CHALLENGE_CONFIG` (the environment wins). `python challenge_settings.py`
+prints what the scripts will use. The targets are read as parquet or CSV, told by the file name.
 
 ## The model
 
@@ -207,8 +222,8 @@ pip install -r requirements.txt
 git pull --rebase                      # picks up anything pushed from elsewhere
 python forecast.py                     # or: Rscript forecast.R, or any tool you like
 git status                             # one new file in forecasts/
-python check_forecast.py forecasts/lakes-2026-11-20-example_lake_model.csv.gz \
-    --challenge https://raw.githubusercontent.com/rqthomas/challenge-template/main/challenge_configuration.yaml   # exit status 0 = fine
+python check_forecast.py forecasts/lakes-2026-11-20-example_lake_model.csv.gz   # exit status 0 = fine
+# (checks the rows against the challenge in challenge.yaml; --challenge CONFIG adds others)
 git add forecasts/lakes-2026-11-20-example_lake_model.csv.gz   # the file it wrote
 git commit -m "Forecast for 2026-11-20"
 git push
@@ -239,7 +254,7 @@ file, read the list the challenge publishes for your model (the same one
 a file was rejected:
 
 ```sh
-python -c "from challenge_s3 import read_csv; print(read_csv('https://s3.us-east-005.backblazeb2.com/template-challenge/submission_results/example_lake_model.csv').tail())"
+python -c "import challenge_settings as c; from challenge_s3 import read_csv; print(read_csv(c.url('results_url') + '/example_lake_model.csv').tail())"
 ```
 
 For a private bucket, set `S3_KEY` and `S3_SECRET` (a read-only key) first. A status of
@@ -326,8 +341,9 @@ challenge has *or* is from the last `D` days. The workflow has an input for each
 
 If the list cannot be read (wrong address, a private bucket without a key, no network),
 nothing is deleted and the script stops with an error. Files for other models, and other
-files, are never touched. Set `S3_BASE_URL` for a different bucket than the template
-challenge's, and `S3_KEY` and `S3_SECRET` (a read-only key) if the bucket is private.
+files, are never touched. The challenge is the one in `challenge.yaml` (`RESULTS_URL` or
+`CHALLENGE_CONFIG` name another, and `--challenge NAME=<configuration or results folder>` adds
+each further challenge a model submits to). Set `S3_KEY` and `S3_SECRET` (a read-only key) if the bucket is private.
 
 `.github/workflows/cleanup-forecasts.yml` runs it from the Actions tab (tick *Dry run*
 first) and commits the deletions; the weekly schedule in it is commented out. The
