@@ -74,21 +74,30 @@ weather_variables <- trimws(strsplit(Sys.getenv("WEATHER_VARIABLES", "temperatur
 weather_columns <- sub(":", "_", weather_variables, fixed = TRUE)
 targets_url <- Sys.getenv("TARGETS_URL", paste0(
   "https://s3.us-east-005.backblazeb2.com/template-challenge/targets/",
-  "project_id=", project_id, "/duration=P1D/lakes-targets.csv.gz"
+  "project_id=", project_id, "/duration=P1D/lakes-targets.parquet"
 ))
 sites_url <- Sys.getenv("SITES_URL",
   "https://raw.githubusercontent.com/rqthomas/challenge-template/main/sites.csv")
 
 # Reading the targets -----------------------------------------------------------
-# A public bucket is read by its URL. With S3_KEY and S3_SECRET set, the same
-# address is read through the S3 API with the key, which also works when the bucket
-# is private: the file is downloaded to a temporary folder first. (paws.storage is
-# the S3 client; it is plain R, so there is nothing else to install.)
+# The targets are a parquet file (the challenge's native format; a CSV copy is in the
+# targets-csv folder). A public bucket is read by its URL: the file is downloaded to a
+# temporary file and read with nanoparquet, a small package with nothing else to install
+# (arrow::read_parquet(url) works too, if you have arrow). With S3_KEY and S3_SECRET set,
+# the same address is read through the S3 API with the key, which also works when the
+# bucket is private. (paws.storage is the S3 client; it is plain R.)
 read_targets <- function(url) {
   key <- Sys.getenv("S3_KEY")
   secret <- Sys.getenv("S3_SECRET")
+  local <- tempfile(fileext = ".parquet")
+  on.exit(unlink(local))
   if (!grepl("^https?://", url) || !nzchar(key) || !nzchar(secret)) {
-    return(read_csv(url, show_col_types = FALSE, progress = FALSE))
+    if (grepl("^https?://", url)) {
+      utils::download.file(url, local, mode = "wb", quiet = TRUE)
+    } else {
+      local <- url                       # a path on this machine
+    }
+    return(tibble::as_tibble(nanoparquet::read_parquet(local)))
   }
   # https://<endpoint>/<bucket>/<object>
   parts <- regmatches(url, regexec("^(https?://[^/]+)/([^/]+)/(.+)$", url))[[1]]
@@ -107,10 +116,8 @@ read_targets <- function(url) {
     error = function(e) paws.storage::s3(config = config)
   )
   body <- s3$get_object(Bucket = parts[3], Key = parts[4])$Body
-  local <- tempfile(fileext = if (grepl("\\.gz$", parts[4])) ".csv.gz" else ".csv")
-  on.exit(unlink(local))
   writeBin(body, local)
-  read_csv(local, show_col_types = FALSE, progress = FALSE)
+  tibble::as_tibble(nanoparquet::read_parquet(local))
 }
 
 # Targets: the observed water temperature -----------------------------------------

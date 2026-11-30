@@ -50,7 +50,7 @@ forecast, so the forecast is an **ensemble** of 31 members:
    uncertainty comes from the 31 GEFS members and the model's own from the residuals.
 
 ```sh
-pip install -r requirements.txt     # Python: icechunk, xarray, zarr, pystac, numpy, pandas, boto3
+pip install -r requirements.txt     # Python: icechunk, xarray, zarr, pystac, numpy, pandas, boto3, pyarrow
 Rscript forecast.R                  # R: readr and dplyr
 python forecast.py                  # or the same model in Python only
 ```
@@ -71,6 +71,8 @@ process model) and keep the rest.
 writes the same file, with the same environment variables (`REFERENCE_DATE`, `TARGETS_URL`,
 `SITES_URL`, `TRAIN_DAYS`, `WEATHER_VARIABLES`, `FORCE`, `S3_KEY` and `S3_SECRET`). With a private
 bucket it reads the targets through `boto3` with the key, so it needs no extra program. The
+targets are read as a parquet file (the challenge's native format, with `pyarrow`; a CSV copy of
+the same rows is in the `targets-csv` folder of the bucket if you prefer it). The
 two versions give the same regressions; the 31 members differ only in their random draws.
 They write the same file name, so use one of them for a given model. To run the Python one
 every day use `.github/workflows/forecast-python.yml` instead of `forecast.yml`; it needs
@@ -271,13 +273,14 @@ as each reference date is made in only one place.
 
 ## If the challenge's bucket is private
 
-By default `forecast.R` reads the targets by their public URL. If the challenge keeps
+By default `forecast.R` reads the targets (a parquet file, with the small `nanoparquet`
+package; `install.packages("nanoparquet")`) by their public URL. If the challenge keeps
 its bucket private, ask its organizers for a **read-only key**, then set two
 environment variables and nothing else changes:
 
 ```sh
 export S3_KEY=<key id> S3_SECRET=<application key>
-Rscript forecast.R        # also needs the paws.storage package
+Rscript forecast.R        # also needs the paws.storage package (and nanoparquet, always)
 ```
 
 The script then reads the same address through the S3 API with the key: it downloads

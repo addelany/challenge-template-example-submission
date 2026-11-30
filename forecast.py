@@ -58,7 +58,7 @@ import numpy as np
 import pandas as pd
 
 import gefs_weather as gefs
-from challenge_s3 import read_csv
+from challenge_s3 import read_parquet
 
 PROJECT_ID = "templatecast"          # the challenge's project_id
 THEME = "lakes"                      # prefix of the file name, from the challenge
@@ -76,7 +76,7 @@ if file.exists() and os.environ.get("FORCE") != "1":
 train_days = int(os.environ.get("TRAIN_DAYS", "365"))
 targets_url = os.environ.get("TARGETS_URL") or (
     "https://s3.us-east-005.backblazeb2.com/template-challenge/targets/"
-    f"project_id={PROJECT_ID}/duration=P1D/lakes-targets.csv.gz"
+    f"project_id={PROJECT_ID}/duration=P1D/lakes-targets.parquet"
 )
 sites_url = os.environ.get("SITES_URL") or (
     "https://raw.githubusercontent.com/rqthomas/challenge-template/main/sites.csv")
@@ -88,7 +88,7 @@ weather_columns = [v.replace(":", "_") for v in weather_variables]
 
 
 # Targets: the observed water temperature -----------------------------------------
-targets = read_csv(targets_url)   # by URL, or with S3_KEY / S3_SECRET for a private bucket
+targets = read_parquet(targets_url)   # by URL, or with S3_KEY / S3_SECRET for a private bucket
 targets = targets[(targets["variable"] == "temperature") & targets["observation"].notna()].copy()
 targets["date"] = pd.to_datetime(targets["datetime"], utc=True).dt.tz_localize(None).dt.normalize()
 targets = targets[targets["date"] <= reference_date]
