@@ -83,9 +83,16 @@ challenge_url <- function(name) {
   }
   config <- yaml::yaml.load(paste(readLines(challenge$config, warn = FALSE), collapse = "\n"))
   if (name == "targets_url") {
-    group <- Filter(function(g) identical(tolower(g$theme %||% ""), tolower(theme)),
-                    config$target_groups)[[1]]
-    group$targets_parquet_file %||% group$targets_file
+    groups <- config$target_groups
+    found <- Filter(function(n) identical(tolower(groups[[n]]$theme %||% tolower(n)), tolower(theme)),
+                    names(groups))[1]
+    group <- groups[[found]]
+    # Not named: the engine's rule for where a group's native targets are.
+    durations <- unique(unlist(group$duration %||% lapply(group$group_vars, `[[`, "duration")))
+    group$targets_parquet_file %||% group$targets_file %||% paste0(
+      "https://", config$endpoint, "/", sub("^/|/$", "", config$targets_bucket),
+      "/project_id=", config$project_id, "/duration=", durations[1], "/",
+      group$theme %||% tolower(found), "-targets.parquet")
   } else {
     sites <- config$sites$metadata_url %||% config$catalog_config$site_metadata_url
     relative_to(challenge$config, sites)

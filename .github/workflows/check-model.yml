@@ -1,0 +1,29 @@
+# Check the model description in challenge-model.yaml whenever it changes: the keys, and that
+# each question is answered with a value the challenge can read (see MODEL_DESCRIPTION.md).
+# An answer the challenge cannot read fails the run; a likely mistake or a question left out
+# is printed as a warning and does not.
+name: check-model
+
+on:
+  push:
+    paths:
+      - challenge-model.yaml
+      - check_model.py
+  pull_request:
+    paths:
+      - challenge-model.yaml
+      - check_model.py
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pyyaml
+        run: pip install pyyaml
+
+      - name: Check challenge-model.yaml
+        run: python check_model.py

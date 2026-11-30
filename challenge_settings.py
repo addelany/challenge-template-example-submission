@@ -53,11 +53,32 @@ def challenge_config(source):
 
 
 def target_group(config, theme):
-    """The target group whose theme (or lower-cased name) is `theme`."""
+    """(name, settings) of the target group whose theme (or lower-cased name) is `theme`."""
     for name, group in (config.get("target_groups") or {}).items():
         if str(group.get("theme") or name.lower()).lower() == theme.lower():
-            return group
+            return name, group
     sys.exit(f"The challenge's configuration has no target group with the theme '{theme}'.")
+
+
+def group_durations(group):
+    """The durations of a group's variables: its `duration` list, or its group_vars entries."""
+    listed = group.get("duration")
+    if listed:
+        return [listed] if isinstance(listed, str) else list(listed)
+    return [v.get("duration") for v in (group.get("group_vars") or {}).values()]
+
+
+def derived_targets_url(config, name, group):
+    """The group's native targets file when the configuration does not name it: the engine's
+    rule, <endpoint>/<targets_bucket>/project_id=<id>/duration=<D>/<theme>-targets.parquet."""
+    durations = set(group_durations(group))
+    if len(durations) != 1 or None in durations or not all(
+            config.get(k) for k in ("endpoint", "targets_bucket", "project_id")):
+        sys.exit(f"The configuration does not name the targets of '{name}'; set `targets_url`.")
+    theme = group.get("theme") or name.lower()
+    bucket = config["targets_bucket"].strip("/")
+    return (f"https://{config['endpoint']}/{bucket}/project_id={config['project_id']}/"
+            f"duration={durations.pop()}/{theme}-targets.parquet")
 
 
 def url(name, path=SETTINGS_FILE):
@@ -75,8 +96,9 @@ def url(name, path=SETTINGS_FILE):
                  f"challenge.yaml, or {name.upper()} in the environment.")
     config = challenge_config(source)
     if name == "targets_url":
-        group = target_group(config, found["theme"])
-        address = group.get("targets_parquet_file") or group.get("targets_file")
+        name, group = target_group(config, found["theme"])
+        address = (group.get("targets_parquet_file") or group.get("targets_file")
+                   or derived_targets_url(config, name, group))
     elif name == "sites_url":
         sites = config.get("sites") or {}
         address = sites.get("metadata_url") or (config.get("catalog_config") or {}).get(

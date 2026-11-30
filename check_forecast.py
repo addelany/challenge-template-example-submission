@@ -79,7 +79,11 @@ def challenge_rules(source):
         column = group.get("sites_column") or name.lower()
         members = set(sites.loc[sites[column].astype(str).isin(["1", "True", "true"]), id_column]
                       .astype(str))
-        for variable, duration in zip(group["variable"], group["duration"]):
+        # A group names its variables in `variable` and `duration`, or once each in group_vars.
+        vars_ = group.get("group_vars") or {}
+        variables = group.get("variable") or list(vars_)
+        durations = group.get("duration") or [v["duration"] for v in vars_.values()]
+        for variable, duration in zip(variables, durations):
             allowed.setdefault((variable, duration), set()).update(members)
     minimum = (config.get("submissions") or {}).get("min_reference_date")
     return config["project_id"], allowed, (pd.Timestamp(minimum) if minimum else None)

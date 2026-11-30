@@ -20,11 +20,32 @@ challenge_settings.py  reads challenge.yaml, and finds the targets and sites add
 challenge_s3.py        reads the targets (parquet or CSV) from the challenge's S3 storage, with a key if it is private
 cleanup_forecasts.py   deletes forecast files the challenge has already processed
 check_forecast.py      checks a forecast file before you push it
+check_model.py         checks the model description in challenge-model.yaml against the challenge's questions
+model_questions_default.yaml   the default questions, used when the challenge's cannot be read
+MODEL_DESCRIPTION.md   how to answer the model description questions
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
 requirements.txt       the Python packages it needs
 .github/workflows/     optional: run forecast.R (or forecast.py) every day and commit the file;
                        clean up forecasts the challenge has already read
 ```
+
+## Describing your model
+
+`challenge-model.yaml` names your model and answers a short list of questions about it: its type,
+whether it has parameters, drivers or data assimilation, and which sources of uncertainty the forecast
+includes. The answers are read by the challenge, so they must be written in a particular way.
+The questions and their valid answers are listed on the challenge's Instructions page.
+**[MODEL_DESCRIPTION.md](MODEL_DESCRIPTION.md) says how to choose, and gives the answers for this
+example.** Check yours before you push:
+
+```sh
+python check_model.py     # errors: an answer the challenge would refuse; warnings: a likely mistake
+python check_model.py --questions    # the challenge's questions and their valid answers
+```
+
+`check_model.py` reads the challenge's own questions from its dashboard, so it checks what the
+challenge will check. The same check runs on GitHub when `challenge-model.yaml` changes
+(`.github/workflows/check-model.yml`).
 
 ## Which challenge: `challenge.yaml`
 

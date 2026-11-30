@@ -20,6 +20,7 @@ and no key to hand over: a submission is a file you push.
 | `gefs_weather.py` | Reads weather from dynamical.org (NOAA GEFS analysis and forecast). Called by both. |
 | `challenge_s3.py` | Reads a CSV from the challenge's S3 storage, with a key if the bucket is private. |
 | `check_forecast.py` | Checks a forecast file before you push it. |
+| `check_model.py`, `MODEL_DESCRIPTION.md` | Check the model description in `challenge-model.yaml`, and the guide to answering its questions (valid values, how to choose). Run it after editing that file. |
 | `cleanup_forecasts.py` | Deletes forecast files the challenge has already processed. |
 | `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`). Schedules are off (when on, `forecast.yml` runs at 07:47 and 11:47 UTC, an hour after the weather dataset's daily 06:45 update and again as a backup, so a late or dropped run still meets the date deadline in README.md). |
 
