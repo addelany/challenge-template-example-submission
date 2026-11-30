@@ -29,6 +29,10 @@ every challenge. `challenge check-forecast FILE` checks a forecast file, `challe
 description, `challenge cleanup` deletes forecast files the challenge has processed, and `challenge settings`
 prints the addresses found from `challenge.yaml`. Run them from this folder; `challenge --help` lists them.
 
+`forecast.R` uses the R package **challengetools**, the R counterpart (`remotes::install_github("rqthomas/challenge-ci",
+subdir = "tools/r")`): `read_targets()` reads the challenge's targets, `weather_history()` and `weather_forecast()` the
+weather, and `check_forecast()`, `check_model()` and `cleanup_forecasts()` run the same checks from R.
+
 ## Describing your model
 
 `challenge-model.yaml` names your model and answers a short list of questions about it: its type,
@@ -87,7 +91,7 @@ forecast, so the forecast is an **ensemble** of 31 members:
 
 ```sh
 pip install -r requirements.txt     # Python: icechunk, xarray, zarr, pystac, numpy, pandas, boto3, pyarrow
-Rscript model/forecast.R                  # R: readr and dplyr
+Rscript model/forecast.R                  # R: readr, dplyr and challengetools (see below)
 python model/forecast.py                  # or the same model in Python only
 ```
 
@@ -175,8 +179,8 @@ In the forecast, `init_time` is the day of the run, `ensemble_member` runs 0-30,
 3-hourly out to 10 days and 6-hourly after, and the grid is 0.25 degrees. The analysis is
 3-hourly on the same grid; a year at one lake takes a second or two. The dataset also has other
 variables (wind, humidity, radiation, precipitation, ...): print `ds` to see them. R
-has no Icechunk reader, so `forecast.R` calls the small Python script and reads the CSV it
-writes. The dataset is updated once a day, at about 06:45 UTC: that update completes
+has no Icechunk reader, so `forecast.R` calls challengetools' `weather_history()` and `weather_forecast()`, which
+run the Python reader and read the CSV it writes. The dataset is updated once a day, at about 06:45 UTC: that update completes
 yesterday's run (and adds the first part of today's). The example uses yesterday's run, so run
 it after about 07:00 UTC; before that the run is not complete and the script makes no file.
 
@@ -309,7 +313,7 @@ as each reference date is made in only one place.
 
 ## If the challenge's bucket is private
 
-By default `forecast.R` reads the targets (a parquet file, with the small `nanoparquet`
+By default `forecast.R` reads the targets (`challengetools::read_targets()`: a parquet file, with the small `nanoparquet`
 package; `install.packages("nanoparquet")`) by their public URL. If the challenge keeps
 its bucket private, ask its organizers for a **read-only key**, then set two
 environment variables and nothing else changes:

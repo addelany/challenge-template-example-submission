@@ -50,7 +50,7 @@ jobs:
 
       # Only what the clean-up needs, not the weather packages of requirements.txt.
       - name: Install the tools
-        run: pip install "challenge-tools[s3] @ git+https://github.com/rqthomas/challenge-ci@main#subdirectory=python"
+        run: pip install "challenge-tools[s3] @ git+https://github.com/rqthomas/challenge-ci@main#subdirectory=tools/python"
 
       - name: Delete the forecasts the challenge has
         env:

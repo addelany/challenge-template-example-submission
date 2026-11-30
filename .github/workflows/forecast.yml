@@ -50,10 +50,13 @@ jobs:
           /opt/bootstrap/bin/uv pip install --python /opt/venv/bin/python -r requirements.txt
           echo "PYTHON=/opt/venv/bin/python" >> "$GITHUB_ENV"
 
-      # nanoparquet reads the targets (a parquet file); paws.storage, the S3 client, is
-      # only used when the challenge's bucket is private. Both are plain R packages.
+      # challengetools (the shared tools for submitting to a challenge, from challenge-ci) finds
+      # the targets and runs the weather; nanoparquet reads the targets (a parquet file);
+      # paws.storage, the S3 client, is only used when the challenge's bucket is private.
       - name: Install packages
-        run: Rscript -e 'install.packages(c("nanoparquet", "paws.storage"))'
+        run: |
+          Rscript -e 'install.packages(c("nanoparquet", "paws.storage"))'
+          Rscript -e 'remotes::install_github("rqthomas/challenge-ci", subdir = "tools/r")'
 
       # Set the secrets S3_KEY and S3_SECRET (a key that can read the challenge's
       # bucket) if the bucket is private. Without them the targets are read by URL.

@@ -25,6 +25,7 @@ and no key to hand over: a submission is a file you push.
 
 ```sh
 pip install -r requirements.txt        # Python 3.11 or newer (zarr 3, icechunk)
+Rscript -e 'remotes::install_github("rqthomas/challenge-ci", subdir = "tools/r")'   # forecast.R only: challengetools
 python model/forecast.py                     # or: Rscript model/forecast.R
 challenge check-forecast forecasts/<the new file>
 challenge weather list                       # the weather variables you can use
@@ -106,7 +107,7 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
 - **Keep the forecast reproducible:** the random draws are seeded from the reference date, so
   re-running a day gives the same file. Keep a seed if you add randomness.
 - **New dependencies** go in `requirements.txt` (Python) and are installed by the workflows;
-  R packages are installed in `forecast.yml`. Prefer what is already used (pandas, numpy).
+  R packages (including `challengetools`, from challenge-ci) are installed in `forecast.yml`. Prefer what is already used (pandas, numpy).
 - **A second model in this repository:** add another entry under `models:` with its own
   `model_id` (and `path` if you want another folder). File names carry the model id, and
   `challenge cleanup` reads the list from `challenge-model.yaml`.
