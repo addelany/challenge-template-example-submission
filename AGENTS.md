@@ -128,8 +128,8 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
   that run is not complete yet the script makes no file and exits with status 0; a later run
   makes it. That is correct, not a failure. A file that exists is never overwritten (`FORCE=1`
   does), because the challenge ignores changes to a file it has read.
-- **Observations arrive weeks late** (the targets end about three weeks before today), so the
-  training window ends at the last observation, not at the reference date.
+- **Observations can arrive weeks late** so the training window ends at the last observation,
+  not at the reference date.
 - **GEFS has 31 members, numbered 0 to 30.** The member number is the `parameter` of an
   ensemble forecast.
 - **dynamical.org:** the old `data.dynamical.org` addresses are retired. Datasets are opened
