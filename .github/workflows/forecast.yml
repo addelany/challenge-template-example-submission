@@ -50,6 +50,8 @@ jobs:
       # the targets and runs the weather; nanoparquet reads the targets (a parquet file);
       # paws.storage, the S3 client, is only used when the challenge's bucket is private.
       - name: Install packages
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: |
           Rscript -e 'install.packages(c("nanoparquet", "paws.storage"))'
           Rscript -e 'remotes::install_github("rqthomas/challenge-ci", subdir = "tools/r")'
