@@ -61,6 +61,8 @@ chronos_insitu <- purrr::pmap_dfr(site_var_combinations,
                                                                    forecast_date = curr_reference_datetime,
                                                                    depth = 'target',
                                                                    ...))
+chronos_insitu$project_id <- 'templatecast'
+
 file_date <- chronos_insitu$reference_datetime[1]
 forecast_file <- paste0(paste("daily", file_date, team_name, sep = "-"), ".csv.gz")
 
