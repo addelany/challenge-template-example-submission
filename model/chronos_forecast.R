@@ -7,7 +7,7 @@
 # Available model sizes: chronos-bolt-tiny, -mini, -small, -base, -large
 
 # source model function
-source('./chronos_function.R')
+source('./model/chronos_function.R')
 
 print(paste0("Running Chronos at ", Sys.time()))
 
