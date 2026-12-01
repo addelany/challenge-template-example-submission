@@ -1,13 +1,13 @@
 # Removes forecast files from forecasts/ once the challenge has them on its S3 storage,
 # so the repository does not fill up with files the challenge has already read. It
 # compares each file here with the list the challenge publishes of what it processed
-# (see cleanup_forecasts.py) and deletes only files it has processed, exactly as they
+# (`challenge cleanup`, from the challenge-tools package) and deletes only files it has processed, exactly as they
 # are here. Nothing is deleted if the list cannot be read.
 #
 # Run it by hand from the Actions tab (tick "Dry run" first to see what it would
 # delete), or switch the schedule on. If the challenge's bucket is private, add the
-# secrets S3_KEY and S3_SECRET (a read-only key); a repository variable S3_BASE_URL
-# names a different bucket than the script's default.
+# secrets S3_KEY and S3_SECRET (a read-only key). The challenge it asks comes from
+# challenge.yaml; the repository variables RESULTS_URL and CHALLENGE_CONFIG can name another.
 name: cleanup-forecasts
 
 on:
@@ -49,12 +49,13 @@ jobs:
           python-version: '3.12'
 
       # Only what the clean-up needs, not the weather packages of requirements.txt.
-      - name: Install the packages
-        run: pip install pandas pyyaml boto3
+      - name: Install the tools
+        run: pip install "challenge-tools[s3] @ git+https://github.com/rqthomas/challenge-ci@main#subdirectory=tools/python"
 
       - name: Delete the forecasts the challenge has
         env:
-          S3_BASE_URL: ${{ vars.S3_BASE_URL }}
+          RESULTS_URL: ${{ vars.RESULTS_URL }}
+          CHALLENGE_CONFIG: ${{ vars.CHALLENGE_CONFIG }}
           S3_KEY: ${{ secrets.S3_KEY }}
           S3_SECRET: ${{ secrets.S3_SECRET }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -63,7 +64,7 @@ jobs:
         run: |
           args=(--keep "${KEEP:-0}" --keep-days "${KEEP_DAYS:-0}")
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
-          python cleanup_forecasts.py "${args[@]}"
+          challenge cleanup "${args[@]}"
 
       - name: Commit the deletions
         if: ${{ !inputs.dry_run }}

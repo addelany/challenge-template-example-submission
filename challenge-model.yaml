@@ -1,7 +1,9 @@
 # Tells the challenge which models this repository submits, and describes them.
 # The challenge reads this file from the default branch every time it processes
 # submissions, so edits reach the model's catalog entry without anything else.
-# Keys after `path` are the questions of the challenge's model registration form.
+# Keys after `path` are the model's description: the questions of the challenge's registration
+# form. The challenge's Instructions page lists them with their valid answers, docs/MODEL_DESCRIPTION.md
+# says how to choose, and `challenge check-model` checks them.
 challenge: templatecast            # the challenge's project_id
 models:
   - model_id: chronos2   # must match the model_id in the file names
@@ -9,9 +11,17 @@ models:
     long_name: Chronos2 lake temperature model (univariate time series forecasting)
     description: >-
       submission format and how to read weather forecasts from dynamical.org.
+<<<<<<< HEAD
       The Chronos model is a pretrained time series model developed by Amazon for zero-shot time series forecasting.
     code_url: https://github.com/addelany/challenge-template-example-submission
     contact_name: Austin Delany
+=======
+    code_url: https://github.com/rqthomas/challenge-template-example-submission
+    # Optional. The challenge lists your name only if `public_contact` is yes; whatever you choose, the
+    # model page names the owner of this repository by user name (here rqthomas), which is public anyway.
+    contact_name: Example Author
+    public_contact: no
+>>>>>>> 5fb0d486089f207071141128563369c36cb85c5f
     model_type: empirical
     dynamic: false
     ic_uncertainty: false

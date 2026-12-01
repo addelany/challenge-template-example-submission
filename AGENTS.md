@@ -16,25 +16,28 @@ and no key to hand over: a submission is a file you push.
 |---|---|
 | `forecasts/` | The forecast files. The only place the challenge reads. |
 | `challenge-model.yaml` | Which model(s) this repository submits, and their metadata. |
-| `forecast.py`, `forecast.R` | The same model in Python and in R: read targets and weather, fit, forecast, write a file. Use one. |
-| `gefs_weather.py` | Reads weather from dynamical.org (NOAA GEFS analysis and forecast). Called by both. |
-| `challenge_s3.py` | Reads a CSV from the challenge's S3 storage, with a key if the bucket is private. |
-| `check_forecast.py` | Checks a forecast file before you push it. |
-| `cleanup_forecasts.py` | Deletes forecast files the challenge has already processed. |
-| `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`). Schedules are off. |
+| `model/forecast.py`, `model/forecast.R` | The same model in Python and in R: read targets and weather, fit, forecast, write a file. Use one. This is what you replace with your own model. |
+| `challenge.yaml` | Which challenge this submits to (project_id, theme and its configuration file). Every address the scripts use is found from it. |
+| `docs/MODEL_DESCRIPTION.md` | How to answer the model description questions in `challenge-model.yaml`. |
+| `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`). Schedules are off (when on, `forecast.yml` runs at 07:47 and 11:47 UTC, an hour after the weather dataset's daily 06:45 update and again as a backup, so a late or dropped run still meets the date deadline in README.md). |
 
 ## Commands
 
 ```sh
 pip install -r requirements.txt        # Python 3.11 or newer (zarr 3, icechunk)
-python forecast.py                     # or: Rscript forecast.R
-python check_forecast.py forecasts/<the new file>
-python gefs_weather.py list            # the weather variables you can use
-python cleanup_forecasts.py --dry-run  # what the challenge has already processed
+Rscript -e 'remotes::install_github("rqthomas/challenge-ci", subdir = "tools/r")'   # forecast.R only: challengetools
+python model/forecast.py                     # or: Rscript model/forecast.R
+challenge check-forecast forecasts/<the new file>
+challenge weather list                       # the weather variables you can use
+challenge check-forecast forecasts/<file>    # the `challenge` command is the challenge-tools package (requirements.txt)
+challenge check-model                        # the model description in challenge-model.yaml
+challenge cleanup --dry-run  # what the challenge has already processed
 ```
 
 `forecast.py` and `forecast.R` read these environment variables (all optional):
-`REFERENCE_DATE` (YYYY-MM-DD), `TARGETS_URL` (a local file works, for offline runs),
+`REFERENCE_DATE` (YYYY-MM-DD), `TARGETS_URL` (a parquet or CSV file or URL; a local file works,
+for offline runs; by default the address in the challenge's configuration file, which
+`challenge.yaml` names, so no address is written into the code),
 `SITES_URL`, `TRAIN_DAYS`, `WEATHER_VARIABLES` and, for a private bucket, `S3_KEY` and
 `S3_SECRET`. The header of each script lists them.
 
@@ -46,8 +49,8 @@ python cleanup_forecasts.py --dry-run  # what the challenge has already processe
   forecast files.
 - **Pushing is publishing.** A pushed forecast is read, scored and shown on a public
   leaderboard, and cannot be taken back. Do not `git push`, enable a schedule in a
-  workflow, or run `cleanup_forecasts.py` without `--dry-run` unless the user has said to
-  in this conversation. Show the user the new file's summary (`check_forecast.py` output)
+  workflow, or run `challenge cleanup` without `--dry-run` unless the user has said to
+  in this conversation. Show the user the new file's summary (`challenge check-forecast` output)
   first.
 - **Names must agree.** The `model_id` column and `model_id` in `challenge-model.yaml` must
   be the same model (the file name is free; the example writes
@@ -96,7 +99,7 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
   catalog entry from it (description, `model_type`, the uncertainty answers). Update it when
   the model changes. Leave out a question rather than guess its answer. It is read from the
   default branch every time the challenge processes submissions.
-- **More weather variables:** set `WEATHER_VARIABLES` (names from `gefs_weather.py list`, an
+- **More weather variables:** set `WEATHER_VARIABLES` (names from `challenge weather list`, an
   optional `:max`, `:min`, `:mean` or `:sum`). The regression uses whatever you list. The same
   variables must exist in the history (GEFS analysis) and the forecast, which they do. Values
   keep the dataset's units: `precipitation_surface` is a rate in kg m-2 s-1 (multiply the
@@ -104,14 +107,14 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
 - **Keep the forecast reproducible:** the random draws are seeded from the reference date, so
   re-running a day gives the same file. Keep a seed if you add randomness.
 - **New dependencies** go in `requirements.txt` (Python) and are installed by the workflows;
-  R packages are installed in `forecast.yml`. Prefer what is already used (pandas, numpy).
+  R packages (including `challengetools`, from challenge-ci) are installed in `forecast.yml`. Prefer what is already used (pandas, numpy).
 - **A second model in this repository:** add another entry under `models:` with its own
   `model_id` (and `path` if you want another folder). File names carry the model id, and
-  `cleanup_forecasts.py` reads the list from `challenge-model.yaml`.
+  `challenge cleanup` reads the list from `challenge-model.yaml`.
 
 ## Before you push
 
-1. `python check_forecast.py forecasts/<file>` must say "no problems found" (exit status 0).
+1. `challenge check-forecast forecasts/<file>` must say "no problems found" (exit status 0).
 2. Look at the numbers: predictions in a plausible range for lake water temperature (about
    0 to 35 degrees C), spread (`sd` across members) that is wider further ahead, members that
    differ, and values near the lake's last observation at short horizons.
@@ -124,15 +127,16 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
 
 ## Known traps
 
-- **The newest GEFS run may be incomplete** for a few hours after 00 UTC. The script uses the
-  latest complete run, and names the file for that run's date, which can be a day before
-  today. That is correct.
-- **Observations arrive weeks late** (the targets end about three weeks before today), so the
-  training window ends at the last observation, not at the reference date.
+- **The forecast is dated today and uses yesterday's GEFS run** (no delay), 30 days ahead. If
+  that run is not complete yet the script makes no file and exits with status 0; a later run
+  makes it. That is correct, not a failure. A file that exists is never overwritten (`FORCE=1`
+  does), because the challenge ignores changes to a file it has read.
+- **Observations can arrive weeks late** so the training window ends at the last observation,
+  not at the reference date.
 - **GEFS has 31 members, numbered 0 to 30.** The member number is the `parameter` of an
   ensemble forecast.
 - **dynamical.org:** the old `data.dynamical.org` addresses are retired. Datasets are opened
-  from the STAC catalog as Icechunk repositories (see `gefs_weather.py`), which needs Python
+  from the STAC catalog as Icechunk repositories (see `challenge_tools/weather.py`, the weather reader of challenge-tools), which needs Python
   3.11 or newer. Only the grid cells you ask for are downloaded.
 - **A private bucket cannot be read without a key,** and Backblaze B2 does not list a bucket
   anonymously (single files by URL work). That affects `TARGETS_URL` and the results list,
