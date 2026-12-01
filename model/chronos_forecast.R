@@ -66,4 +66,8 @@ chronos_insitu$project_id <- 'templatecast'
 file_date <- chronos_insitu$reference_datetime[1]
 forecast_file <- paste0(paste("daily", file_date, team_name, sep = "-"), ".csv.gz")
 
-write.csv(chronos_insitu, paste0('./forecasts/',forecast_file))
+if (!dir.exists('./forecasts')) {
+  dir.create('./forecasts', recursive = TRUE)
+}
+
+write.csv(chronos_insitu, paste0('./forecasts/',forecast_file), row.names = F)
